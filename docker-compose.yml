@@ -1,0 +1,42 @@
+name: bamboo-store
+
+# Mirrors the architecture diagram:
+#   bamboo-store (frontend, public) --APPLYN_PROXY--> api-server (private :8080) --DATABASE_URL--> db (private :5432)
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: bamboostore
+      POSTGRES_USER: bamboo
+      POSTGRES_PASSWORD: bamboo_dev_password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bamboo -d bamboostore"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    expose:
+      - "5432"
+
+  api-server:
+    build: ./api
+    environment:
+      DATABASE_URL: postgres://bamboo:bamboo_dev_password@db:5432/bamboostore
+      ASPNETCORE_URLS: http://+:8080
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  bamboo-store:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-server
+
+volumes:
+  db-data:
